@@ -1,0 +1,68 @@
+# CS Sales Orders Service - for local Minikube
+# Build: from repo root: docker build -t orders-service:latest -f M-eOrders/Dockerfile M-eOrders
+# Load: minikube image load orders-service:latest
+# Deploy: kubectl apply -f M-eOrders/k8s/orders-service.yaml
+# Requires: postgres (see M-eCatalog/k8s/postgres.yaml and README)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-service
+  namespace: cs-sales
+  labels:
+    app: orders-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-service
+  template:
+    metadata:
+      labels:
+        app: orders-service
+    spec:
+      containers:
+        - name: orders-service
+          image: orders-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9083
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://postgres:5432/cs-sales-orders"
+            - name: DB_USERNAME
+              value: cs_sales_user
+            - name: DB_PASSWORD
+              value: cs_sales_user
+          readinessProbe:
+            tcpSocket:
+              port: 9083
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 9083
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-service
+  namespace: cs-sales
+  labels:
+    app: orders-service
+spec:
+  selector:
+    app: orders-service
+  ports:
+    - port: 9083
+      targetPort: 9083
+      name: http
+  type: ClusterIP
